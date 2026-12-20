@@ -11,9 +11,9 @@
 
 ## 文件夹如何工作
 
-- 工作区里的多个对话各自拥有一个文件夹，路径为 `<工作区>/<sessionId>/`，文件夹名使用稳定的会话 ID，不会因为对话改标题而改变；不同对话互不混合。
+- 工作区里的多个对话各自拥有一个文件夹，直接位于工作区下，按**对话创建时的本地日期时间**命名：`<工作区>/<YYYY-MM-DD_HH-mm-ss>/`，例如 `D:\Codes\draft\2026-12-20_17-38-43\`。日期在前、时间在后，方便按日期查找；秒数用来区分同一分钟内创建的多个对话；改标题不会改名。不同对话互不混合。
 - 新建对话时自动创建该文件夹，并在对话开始第一轮之前把它的**工作目录**设置成这个文件夹。之后对话里的相对路径写入、脚本生成的产物都会直接落在这个文件夹内。
-- 已经存在的对话也会补建各自的文件夹（初始为空）；已有工作区文件保持原位，**不会移动或删除**。旧对话下一次恢复（或 DSH 重启后恢复）时，它的工作目录会切换到自己的文件夹，后续产生的新文件就进入该文件夹。
+- 已经存在的对话也会补建各自的文件夹（同样按创建日期时间命名，初始为空）；已有工作区文件保持原位，**不会移动或删除**。旧对话下一次恢复（或 DSH 重启后恢复）时，它的工作目录会切换到自己的文件夹，后续产生的新文件就进入该文件夹。
 - 切换目录、内容整理交给对话自己的工作目录完成；本插件不做复制归档，不生成 `manifest.json`，也不会把文件从你的工作区搬走。
 - 子智能体（subagent）不单独建文件夹；它们沿用所属根对话的工作目录，因此其产出会进入根对话的文件夹。
 - 工作目录只决定**相对路径**的落点；如果工具被明确要求写入文件夹之外的绝对路径，那些文件仍会留在你指定的位置。
@@ -38,7 +38,7 @@
 
 ## English
 
-**Each conversation gets its own real working folder.** When a conversation starts, the plugin creates `<workspace>/<sessionId>/` under its workspace and switches that conversation's working directory to it, so everything the conversation produces is written directly into its own folder. The right-sidebar **Session files** tab lists only the **final deliverables** declared through `present`; other work files stay in the folder without being listed.
+**Each conversation gets its own real working folder.** When a conversation starts, the plugin creates a folder named by its local creation date and time—`<workspace>/<YYYY-MM-DD_HH-mm-ss>/`, for example `D:\Codes\draft\2026-12-20_17-38-43\`—under its workspace and switches that conversation's working directory to it, so everything the conversation produces is written directly into its own folder. The right-sidebar **Session files** tab lists only the **final deliverables** declared through `present`; other work files stay in the folder without being listed.
 
 - A new conversation creates its folder automatically and uses it as its working directory before the first turn. Existing conversations also get their own (initially empty) folders; existing workspace files are left exactly where they are and are never moved. An existing conversation switches into its folder when it is next resumed (or after a DSH restart).
 - Subagents do not get separate folders; they use their root conversation's working directory, so their outputs land in the root conversation's folder.

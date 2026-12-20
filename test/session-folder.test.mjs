@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 import {
+  conversationFolderName,
   extractPresentedFiles,
   isValidSessionId,
   resolveConversationFolder,
@@ -15,17 +16,23 @@ function presentedEvent(seq, turn, files, time = 1000 + seq) {
 test('resolveConversationFolder uses a direct child folder and is stable once the Agent works in it', () => {
   const root = 'D:\\Codes\\demo'
   const id = 'session-abc'
-  const folder = path.join(root, id)
+  const createdAt = new Date(2026, 11, 20, 17, 38, 43).getTime()
+  const name = '2026-12-20_17-38-43'
+  const folder = path.join(root, name)
+  assert.equal(conversationFolderName(createdAt), name)
+  assert.equal(conversationFolderName(undefined, 'fallback'), 'fallback')
   assert.equal(isValidSessionId(id), true)
   assert.equal(isValidSessionId('../escape'), false)
-  assert.equal(resolveConversationFolder(root, root, id), folder)
-  assert.equal(resolveConversationFolder(root, folder, id), folder)
-  assert.equal(resolveConversationFolder(root, undefined, id), folder)
+  assert.equal(resolveConversationFolder(root, root, id, createdAt), folder)
+  assert.equal(resolveConversationFolder(root, folder, id, createdAt), folder)
+  assert.equal(resolveConversationFolder(root, undefined, id, createdAt), folder)
   // A deliberately moved working directory (for example a worktree) gets its own child folder.
   const worktree = 'D:\\Codes\\demo-worktree'
-  assert.equal(resolveConversationFolder(root, worktree, id), path.join(worktree, id))
-  assert.equal(resolveConversationFolder(undefined, root, id), folder)
-  assert.equal(resolveConversationFolder(root, root, '../escape'), undefined)
+  assert.equal(resolveConversationFolder(root, worktree, id, createdAt), path.join(worktree, name))
+  assert.equal(resolveConversationFolder(undefined, root, id, createdAt), folder)
+  // A live Agent still in the earlier id-named folder keeps using it.
+  assert.equal(resolveConversationFolder(root, path.join(root, id), id, createdAt), path.join(root, id))
+  assert.equal(resolveConversationFolder(root, root, '../escape', createdAt), undefined)
   assert.equal(toPosixPath('a\\b\\c'), 'a/b/c')
 })
 

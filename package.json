@@ -1,6 +1,6 @@
 {
   "name": "@local/session-files",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Per-conversation delivery folders and a final-deliverables sidebar for DeepSeek Harness",
   "license": "MIT",

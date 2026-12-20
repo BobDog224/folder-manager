@@ -33,11 +33,14 @@ async function call(handler, method, url, peer = { principal: { kind: 'owner' } 
 function liveSession(root, events, id = 'session-abc') {
   return {
     id,
-    header: { id, cwd: root, delegationDepth: 0 },
+    header: { id, cwd: root, delegationDepth: 0, createdAt: CREATED },
     inheritedEventCount: 0,
     readEvents: async () => events,
   }
 }
+
+const CREATED = new Date(2026, 0, 2, 3, 4, 5).getTime()
+const FOLDER = '2026-01-02_03-04-05'
 
 function presented(id, file, description) {
   return {
@@ -48,7 +51,7 @@ function presented(id, file, description) {
 
 test('GET reports the real conversation folder and final deliverables without copying files', async (t) => {
   const root = workspace(t)
-  const folder = path.join(root, 'session-abc')
+  const folder = path.join(root, FOLDER)
   mkdirSync(path.join(folder, 'output'), { recursive: true })
   const report = path.join(folder, 'output', 'report.txt')
   writeFileSync(report, 'final report')
@@ -71,13 +74,13 @@ test('GET reports the real conversation folder and final deliverables without co
   assert.equal(body.sessionId, 'session-abc')
   assert.equal(body.workspaceRoot, root)
   assert.equal(body.folder.absolutePath, folder)
-  assert.equal(body.folder.relativePath, 'session-abc')
+  assert.equal(body.folder.relativePath, FOLDER)
   assert.equal(body.items.length, 1)
   const item = body.items[0]
   assert.equal(item.name, 'report.txt')
   assert.equal(item.description, '最终报告')
   assert.equal(item.originalPath, report)
-  assert.equal(item.originalRelative, 'session-abc/output/report.txt')
+  assert.equal(item.originalRelative, `${FOLDER}/output/report.txt`)
   assert.equal(item.size, 12)
   assert.equal(item.final, true)
   assert.equal(existsSync(path.join(folder, 'files')), false)
@@ -91,14 +94,14 @@ test('GET reports the real conversation folder and final deliverables without co
 
 test('a stored conversation lists final deliverables from its Session log', async (t) => {
   const root = workspace(t)
-  const folder = path.join(root, 'session-old')
+  const folder = path.join(root, FOLDER)
   mkdirSync(folder, { recursive: true })
   const report = path.join(folder, 'old-report.md')
   writeFileSync(report, 'old final')
   const events = [presented('session-old', report, '旧会话交付')]
   const query = {
-    listSessions: async () => [{ header: { id: 'session-old', cwd: root, delegationDepth: 0 }, live: false, persisted: true }],
-    readSession: async (id) => ({ session: { id, cwd: root }, inheritedEventCount: 0, events: id === 'session-old' ? events : [] }),
+    listSessions: async () => [{ header: { id: 'session-old', cwd: root, delegationDepth: 0, createdAt: CREATED }, live: false, persisted: true }],
+    readSession: async (id) => ({ session: { id, cwd: root, createdAt: CREATED }, inheritedEventCount: 0, events: id === 'session-old' ? events : [] }),
   }
   const handler = createSessionFilesHandler({
     getSession: () => undefined,
@@ -115,7 +118,7 @@ test('a stored conversation lists final deliverables from its Session log', asyn
 
 test('a missing final file is still listed as a declaration, without file metadata', async (t) => {
   const root = workspace(t)
-  const missing = path.join(root, 'session-abc', 'gone.txt')
+  const missing = path.join(root, FOLDER, 'gone.txt')
   const listed = await listSessionFiles({
     sessionId: 'session-abc',
     getSession: () => liveSession(root, [presented('session-abc', missing)]),

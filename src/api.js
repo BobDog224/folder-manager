@@ -72,6 +72,7 @@ export async function listSessionFiles({
   }
   const query = typeof getSessionQuery === 'function' ? getSessionQuery() : undefined
   let workspaceRoot = live?.header?.cwd
+  let createdAt = live?.header?.createdAt
   let currentCwd
   if (live !== undefined && typeof getWorkingDirectory === 'function') {
     try { currentCwd = getWorkingDirectory(live) } catch { currentCwd = undefined }
@@ -91,6 +92,7 @@ export async function listSessionFiles({
     try {
       snapshot = await query.readSession(sessionId)
       if (typeof snapshot?.session?.cwd === 'string') workspaceRoot = snapshot.session.cwd
+      if (Number.isFinite(snapshot?.session?.createdAt)) createdAt = snapshot.session.createdAt
       events = await readOwnEvents(sessionId, undefined, query)
     } catch (error) {
       try { logger?.warn?.('session-files: could not read the stored Session', error) } catch { /* ignore */ }
@@ -104,12 +106,13 @@ export async function listSessionFiles({
       const persistence = getSessionPersistence()
       const stored = persistence && typeof persistence.stat === 'function' ? await persistence.stat(sessionId) : undefined
       if (stored && stored.header && typeof stored.header.cwd === 'string') workspaceRoot = stored.header.cwd
+      if (stored && stored.header && Number.isFinite(stored.header.createdAt) && createdAt === undefined) createdAt = stored.header.createdAt
     } catch (error) {
       try { logger?.warn?.('session-files: could not read the stored Session header', error) } catch { /* ignore */ }
     }
   }
 
-  const folder = resolveConversationFolder(workspaceRoot, currentCwd, sessionId)
+  const folder = resolveConversationFolder(workspaceRoot, currentCwd, sessionId, createdAt)
   if (folder === undefined) throw new SessionFilesError('session-not-found', 'Session folder is unavailable', 404)
 
   const root = path.resolve(workspaceRoot)
@@ -138,7 +141,7 @@ export async function listSessionFiles({
   return {
     sessionId,
     workspaceRoot: root,
-    folder: { absolutePath: folder, relativePath: toPosixPath(sessionId) },
+    folder: { absolutePath: folder, relativePath: toPosixPath(isInside(root, folder) ? path.relative(root, folder) : folder) },
     items,
     updatedAt: typeof now === 'function' ? now() : Date.now(),
   }

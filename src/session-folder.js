@@ -27,7 +27,7 @@ export function isInside(root, target) {
  * Resolve the real folder that belongs to one conversation.
  *
  * - A new conversation (or a resumed one that still uses the workspace) gets
- *   `<workspace>/<sessionId>`.
+ *   `<workspace>/<creation date-time>`.
  * - A conversation already working inside that folder keeps using it.
  * - A conversation whose working directory was deliberately moved elsewhere
  *   (for example a worktree) gets its folder under that current directory, so
@@ -35,24 +35,47 @@ export function isInside(root, target) {
  * @param {string | undefined} workspaceRoot - Session header's original cwd.
  * @param {string | undefined} currentCwd - current working directory, when known.
  * @param {string} sessionId - validated Session id.
+ * @param {number} [createdAt] - Session creation time in epoch milliseconds.
  * @returns {string | undefined} absolute folder path.
  */
-export function resolveConversationFolder(workspaceRoot, currentCwd, sessionId) {
+export function resolveConversationFolder(workspaceRoot, currentCwd, sessionId, createdAt) {
   if (!isValidSessionId(sessionId)) return undefined
   const root = typeof workspaceRoot === 'string' && workspaceRoot.trim() !== '' ? path.resolve(workspaceRoot) : undefined
   const current = typeof currentCwd === 'string' && currentCwd.trim() !== '' ? path.resolve(currentCwd) : undefined
   if (root === undefined && current === undefined) return undefined
   const base = root ?? current
-  const expected = path.join(base, sessionId)
+  const name = conversationFolderName(createdAt, sessionId)
+  const expected = path.join(base, name)
   if (current !== undefined) {
     if (current.toLowerCase() === expected.toLowerCase()) return expected
+    // A folder from the earlier id-based naming scheme (live Agents only; the
+    // existing folders are migrated to date names when the plugin updates).
+    if (path.basename(current).toLowerCase() === sessionId.toLowerCase()) return current
     if (root === undefined || current.toLowerCase() !== root.toLowerCase()) {
       // A custom / worktree working directory: keep the conversation's folder
       // inside the directory it is actually using.
-      return path.join(current, sessionId)
+      return path.join(current, name)
     }
   }
   return expected
+}
+
+/**
+ * Human-findable folder name built from the conversation's local creation
+ * date and time. Seconds keep two conversations created in the same minute
+ * apart. Example: `2026-12-20_17-38-43`.
+ * @param {number} [createdAt] - epoch milliseconds.
+ * @param {string} [fallback] - used only when no valid timestamp is known.
+ */
+export function conversationFolderName(createdAt, fallback = 'conversation') {
+  const pad = (value) => String(value).padStart(2, '0')
+  if (!Number.isFinite(createdAt)) return fallback
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) return fallback
+  return [
+    date.getFullYear(), '-', pad(date.getMonth() + 1), '-', pad(date.getDate()),
+    '_', pad(date.getHours()), '-', pad(date.getMinutes()), '-', pad(date.getSeconds()),
+  ].join('')
 }
 
 /**

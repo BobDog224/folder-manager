@@ -24,7 +24,7 @@ export const inject = ['webServer', 'sessions', 'workingDirectory']
 async function ensureConversationFolder(session, currentCwd, logger) {
   if (session === null || session === undefined || session.header === null || session.header === undefined) return undefined
   if (!isValidSessionId(session.id) || Number(session.header.delegationDepth) > 0) return undefined
-  const folder = resolveConversationFolder(session.header.cwd, currentCwd, session.id)
+  const folder = resolveConversationFolder(session.header.cwd, currentCwd, session.id, session.header.createdAt)
   if (folder === undefined) return undefined
   try {
     await mkdir(folder, { recursive: true })
@@ -108,7 +108,7 @@ export function apply(ctx) {
           if (live !== undefined) {
             try { currentCwd = ctx.workingDirectory.get(live) } catch { currentCwd = undefined }
           }
-          const folder = resolveConversationFolder(header.cwd, currentCwd, header.id)
+          const folder = resolveConversationFolder(header.cwd, currentCwd, header.id, header.createdAt)
           if (folder !== undefined) await mkdir(folder, { recursive: true }).catch(() => undefined)
           // A live Agent is moved on its next resume/restart; the current
           // active conversation is never interrupted mid-turn.

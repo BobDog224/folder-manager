@@ -250,8 +250,8 @@ function sampleData(items, warnings = []) {
     sessionId: 'session-abc',
     workspaceRoot: 'D:\\Codes\\draft',
     folder: {
-      absolutePath: 'D:\\Codes\\draft\\session-abc',
-      relativePath: 'session-abc',
+      absolutePath: 'D:\\Codes\\draft\\2026-12-20_17-38-43',
+      relativePath: '2026-12-20_17-38-43',
     },
     updatedAt: 1000,
     items,
@@ -260,11 +260,11 @@ function sampleData(items, warnings = []) {
 }
 
 const reportItem = {
-  key: 'd:\\codes\\draft\\session-abc\\output\\报告.docx',
+  key: 'd:\\codes\\draft\\2026-12-20_17-38-43\\output\\报告.docx',
   name: '报告.docx',
   description: '最终报告',
-  originalPath: 'D:\\Codes\\draft\\session-abc\\output\\报告.docx',
-  originalRelative: 'session-abc/output/报告.docx',
+  originalPath: 'D:\\Codes\\draft\\2026-12-20_17-38-43\\output\\报告.docx',
+  originalRelative: '2026-12-20_17-38-43/output/报告.docx',
   size: 2048,
   mtimeMs: 5000,
   presentedAt: 1766200000000,
@@ -274,10 +274,10 @@ const reportItem = {
   final: true,
 }
 const sheetItem = {
-  key: 'd:\\codes\\draft\\session-abc\\output\\数据.xlsx',
+  key: 'd:\\codes\\draft\\2026-12-20_17-38-43\\output\\数据.xlsx',
   name: '数据.xlsx',
-  originalPath: 'D:\\Codes\\draft\\session-abc\\output\\数据.xlsx',
-  originalRelative: 'session-abc/output/数据.xlsx',
+  originalPath: 'D:\\Codes\\draft\\2026-12-20_17-38-43\\output\\数据.xlsx',
+  originalRelative: '2026-12-20_17-38-43/output/数据.xlsx',
   size: 1024 * 30,
   mtimeMs: 5000,
   presentedAt: 1766190000000,
@@ -378,14 +378,14 @@ test('the sidebar tab lists only final deliverables, opens the real files, and b
   assert.ok(reportButton)
   click(reportButton)
   const expectedAddress = 'dsh-resource://file/session/session-abc/'
-    + 'D:/Codes/draft/session-abc/output/' + encodeURIComponent('报告.docx')
+    + 'D:/Codes/draft/2026-12-20_17-38-43/output/' + encodeURIComponent('报告.docx')
   assert.deepEqual(harness.sidebarCalls.at(-1), ['openResource', expectedAddress, undefined])
 
   click(buttonByText(tree, '浏览文件夹'))
   const folderCall = harness.sidebarCalls.at(-1)
   assert.equal(folderCall[0], 'openTab')
   assert.equal(folderCall[1], 'files')
-  assert.equal(folderCall[2].params.path, 'D:\\Codes\\draft\\session-abc')
+  assert.equal(folderCall[2].params.path, 'D:\\Codes\\draft\\2026-12-20_17-38-43')
 
   click(byAria(tree, '刷新会话文件'))
   await harness.settle()
@@ -408,7 +408,7 @@ test('the tab shows the empty state with the session folder, and errors can be r
   harness.mount({ type: harness.registration('sidebar.right.pane.tab').component, props, children: [] })
   let tree = await harness.settle()
   assert.match(textOf(tree), /还没有最终交付物/)
-  assert.match(textOf(tree), /session-abc/)
+  assert.match(textOf(tree), /2026-12-20_17-38-43/)
   assert.equal(allNodes(tree).filter((node) => node.type === 'button' && /^打开 /.test(node.props['aria-label'] || '')).length, 0)
   harness.unmount()
 
