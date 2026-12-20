@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -21,70 +21,97 @@ async function waitFor(check, timeoutMs = 1000) {
   return check()
 }
 
-test('Host wiring registers the exact owner-authenticated route and creates a folder per conversation', async (t) => {
-  const root = workspace(t)
-  const otherRoot = workspace(t)
-  const report = path.join(root, 'report.txt')
-  writeFileSync(report, 'final report')
+function makeCtx({ roots = [], live = new Map(), query } = {}) {
   const routes = []
-  const effects = []
-  const listeners = {}
+  const listeners = { 'agent/created': [], 'session/created': [] }
   const warnings = []
-  const live = {
-    id: 'session-live',
-    header: { cwd: root, delegationDepth: 0 },
-    inheritedEventCount: 0,
-    readEvents: async () => [{
-      type: 'deliverables/presented', seq: 5, time: 5000,
-      data: { turn: 2, callId: 'call-1', files: [{ path: report, description: '最终报告' }] },
-    }],
-  }
+  const current = new Map()
+  const setCalls = []
   const ctx = {
     logger: { warn: (...args) => warnings.push(args) },
     webServer: { register(route) { routes.push(route); return () => {} } },
-    effect(fn) { const value = fn(); effects.push(value) },
-    on(event, callback) { listeners[event] = callback; return () => {} },
-    sessions: { get: (id) => (id === 'session-live' ? live : undefined), list: () => [live] },
-    workingDirectory: { get: (session) => session?.header?.cwd ?? root },
-    get: () => undefined,
+    effect(fn) { return fn() },
+    on(event, callback) { (listeners[event] ??= []).push(callback); return () => {} },
+    sessions: {
+      get: (id) => live.get(id),
+      list: () => [...live.values()],
+    },
+    workingDirectory: {
+      get: (session) => current.get(session.id) ?? session.header.cwd,
+      async set(agent, folder) {
+        setCalls.push([agent.id, folder])
+        current.set(agent.id, folder)
+        return folder
+      },
+    },
+    get: (key) => (key === 'sessionQuery' ? query : undefined),
   }
+  return { ctx, routes, listeners, warnings, current, setCalls }
+}
+
+test('Host wiring registers the route and gives every root conversation a folder', async (t) => {
+  const root = workspace(t)
+  const otherRoot = workspace(t)
+  const existing = { id: 'session-existing', header: { id: 'session-existing', cwd: otherRoot, delegationDepth: 0 } }
+  const subagent = { id: 'subagent-1', header: { id: 'subagent-1', cwd: otherRoot, delegationDepth: 1, parentSession: 'session-existing' } }
+  const query = {
+    listSessions: async () => [
+      { header: existing.header, live: false, persisted: true },
+      { header: subagent.header, live: false, persisted: true },
+    ],
+  }
+  const h = makeCtx({ query })
   assert.equal(name, 'session-files')
   assert.deepEqual([...inject].sort(), ['sessions', 'webServer', 'workingDirectory'])
-  apply(ctx)
+  apply(h.ctx)
 
-  assert.equal(routes.length, 1)
-  assert.equal(routes[0].kind, 'exact')
-  assert.equal(routes[0].path, API_PATH)
-  assert.equal(routes[0].auth, 'required')
-  assert.equal(typeof routes[0].handler, 'function')
-  assert.equal(typeof listeners['session/created'], 'function')
-  assert.equal(typeof listeners['session/event'], 'function')
+  assert.equal(h.routes.length, 1)
+  assert.equal(h.routes[0].kind, 'exact')
+  assert.equal(h.routes[0].path, API_PATH)
+  assert.equal(h.routes[0].auth, 'required')
+  assert.equal(typeof h.routes[0].handler, 'function')
+  assert.equal(h.listeners['agent/created'].length, 1)
+  assert.equal(h.listeners['session/created'].length, 1)
 
-  const liveFolder = path.join(root, '.dsh', 'session-files', 'session-live')
-  assert.equal(await waitFor(() => existsSync(liveFolder)), true)
+  assert.equal(await waitFor(() => existsSync(path.join(otherRoot, 'session-existing'))), true)
+  assert.equal(existsSync(path.join(otherRoot, 'subagent-1')), false)
 
-  // A successful present event archives immediately, without opening the tab.
-  listeners['session/event'](live, { type: 'deliverables/presented', seq: 5, time: 5000 })
-  const manifestPath = path.join(liveFolder, 'manifest.json')
-  assert.equal(await waitFor(() => existsSync(manifestPath)), true)
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  assert.equal(manifest.items.length, 1)
-  assert.equal(manifest.items[0].name, 'report.txt')
-  assert.equal(manifest.items[0].description, '最终报告')
-  assert.equal(readFileSync(manifest.items[0].archivePath, 'utf8'), 'final report')
-
-  listeners['session/created']({
-    id: 'session-new',
-    header: { cwd: otherRoot, delegationDepth: 0 },
-  })
-  const newFolder = path.join(otherRoot, '.dsh', 'session-files', 'session-new')
-  assert.equal(await waitFor(() => existsSync(newFolder)), true)
-
-  listeners['session/created']({
-    id: 'session-subagent',
-    header: { cwd: otherRoot, delegationDepth: 1 },
-  })
-  await new Promise((resolve) => setTimeout(resolve, 80))
-  assert.equal(existsSync(path.join(otherRoot, '.dsh', 'session-files', 'session-subagent')), false)
-  assert.equal(warnings.length, 0)
+  h.listeners['session/created'][0]({ id: 'session-new', header: { id: 'session-new', cwd: root, delegationDepth: 0 } })
+  assert.equal(await waitFor(() => existsSync(path.join(root, 'session-new'))), true)
+  assert.equal(h.warnings.length, 0)
 })
+
+test('agent/created makes the conversation folder the Agent working directory', async (t) => {
+  const root = workspace(t)
+  const h = makeCtx()
+  apply(h.ctx)
+  const session = { id: 'session-abc', header: { id: 'session-abc', cwd: root, delegationDepth: 0 } }
+  const agent = { id: 'session-abc', session }
+  h.current.set('session-abc', root)
+
+  await h.listeners['agent/created'][0]({ agent, signal: undefined })
+  const expected = path.join(root, 'session-abc')
+  assert.equal(existsSync(expected), true)
+  assert.deepEqual(h.setCalls, [['session-abc', expected]])
+  assert.equal(h.current.get('session-abc'), expected)
+
+  // Resuming an Agent that is already inside its folder does not move it again.
+  setCallsReset(h.setCalls)
+  await h.listeners['agent/created'][0]({ agent, signal: undefined })
+  assert.equal(h.setCalls.length, 0)
+})
+
+test('subagent Agents do not get their own conversation folder', async (t) => {
+  const root = workspace(t)
+  const h = makeCtx()
+  apply(h.ctx)
+  const session = { id: 'subagent-x', header: { id: 'subagent-x', cwd: root, delegationDepth: 1, parentSession: 'session-parent' } }
+  const agent = { id: 'subagent-x', session }
+  await h.listeners['agent/created'][0]({ agent, signal: undefined })
+  assert.equal(existsSync(path.join(root, 'subagent-x')), false)
+  assert.equal(h.setCalls.length, 0)
+})
+
+function setCallsReset(calls) {
+  calls.length = 0
+}

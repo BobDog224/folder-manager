@@ -244,50 +244,47 @@ function click(node) {
   node.props.onClick()
 }
 
-function sampleData(items, warnings = [], archiveCount = items.length) {
+function sampleData(items, warnings = []) {
   return {
     ok: true,
     sessionId: 'session-abc',
     workspaceRoot: 'D:\\Codes\\draft',
     folder: {
-      absolutePath: 'D:\\Codes\\draft\\.dsh\\session-files\\session-abc',
-      relativePath: '.dsh/session-files/session-abc',
+      absolutePath: 'D:\\Codes\\draft\\session-abc',
+      relativePath: 'session-abc',
     },
     updatedAt: 1000,
     items,
-    archiveCount,
     warnings,
   }
 }
 
 const reportItem = {
-  key: 'd:\\codes\\draft\\output\\报告.docx',
+  key: 'd:\\codes\\draft\\session-abc\\output\\报告.docx',
   name: '报告.docx',
   description: '最终报告',
-  originalPath: 'D:\\Codes\\draft\\output\\报告.docx',
-  originalRelative: 'output/报告.docx',
-  archivePath: 'D:\\Codes\\draft\\.dsh\\session-files\\session-abc\\files\\output\\报告.docx',
-  archiveRelative: '.dsh/session-files/session-abc/files/output/报告.docx',
+  originalPath: 'D:\\Codes\\draft\\session-abc\\output\\报告.docx',
+  originalRelative: 'session-abc/output/报告.docx',
   size: 2048,
   mtimeMs: 5000,
   presentedAt: 1766200000000,
   turn: 2,
   seq: 10,
   index: 0,
+  final: true,
 }
 const sheetItem = {
-  key: 'd:\\codes\\draft\\output\\数据.xlsx',
+  key: 'd:\\codes\\draft\\session-abc\\output\\数据.xlsx',
   name: '数据.xlsx',
-  originalPath: 'D:\\Codes\\draft\\output\\数据.xlsx',
-  originalRelative: 'output/数据.xlsx',
-  archivePath: 'D:\\Codes\\draft\\.dsh\\session-files\\session-abc\\files\\output\\数据.xlsx',
-  archiveRelative: '.dsh/session-files/session-abc/files/output/数据.xlsx',
+  originalPath: 'D:\\Codes\\draft\\session-abc\\output\\数据.xlsx',
+  originalRelative: 'session-abc/output/数据.xlsx',
   size: 1024 * 30,
   mtimeMs: 5000,
   presentedAt: 1766190000000,
   turn: 1,
   seq: 5,
   index: 1,
+  final: true,
 }
 
 test('the client registers the sidebar tab, guide entry, header entry, locale, and token-only styles', () => {
@@ -358,8 +355,8 @@ test('the header trigger opens the session files sidebar tab', async () => {
   harness.unmount()
 })
 
-test('the sidebar tab lists only final deliverables, opens archived copies, and browses the session folder', async () => {
-  const api = { load: async () => sampleData([reportItem, sheetItem], [], 5) }
+test('the sidebar tab lists only final deliverables, opens the real files, and browses the working folder', async () => {
+  const api = { load: async () => sampleData([reportItem, sheetItem]) }
   const harness = createHarness(api)
   const props = harness.componentProps('sidebar.right.pane.tab', { sessionId: 'session-abc', t: harness.t })
   harness.mount({ type: harness.registration('sidebar.right.pane.tab').component, props, children: [] })
@@ -373,23 +370,22 @@ test('the sidebar tab lists only final deliverables, opens archived copies, and 
   const countPill = allNodes(tree).find((node) => node.props && node.props.className === 'dshsf-count-pill')
   assert.equal(countPill.props['aria-label'], '最终交付物 2 个')
   assert.equal(textOf(countPill), '2')
-  assert.match(text, /\.dsh\/session-files\/session-abc/)
-  assert.match(text, /已归档本对话产生的 5 个文件；下方只列出最终交付物/)
+  assert.match(text, /这是本对话专属的工作目录，产生的文件会直接保存在这里/)
   assert.equal(allNodes(tree).filter((node) => node.type === 'button' && node.props?.className === 'dshsf-row').length, 2)
   assert.doesNotMatch(text, /还没有最终交付物/)
 
   const reportButton = fileRow(tree, '报告.docx')
   assert.ok(reportButton)
   click(reportButton)
-  const expectedPath = '.dsh/session-files/session-abc/files/output/报告.docx'
-    .split('/').map((part) => encodeURIComponent(part)).join('/')
-  assert.deepEqual(harness.sidebarCalls.at(-1), ['openResource', 'dsh-resource://file/session/session-abc/' + expectedPath, undefined])
+  const expectedAddress = 'dsh-resource://file/session/session-abc/'
+    + 'D:/Codes/draft/session-abc/output/' + encodeURIComponent('报告.docx')
+  assert.deepEqual(harness.sidebarCalls.at(-1), ['openResource', expectedAddress, undefined])
 
   click(buttonByText(tree, '浏览文件夹'))
   const folderCall = harness.sidebarCalls.at(-1)
   assert.equal(folderCall[0], 'openTab')
   assert.equal(folderCall[1], 'files')
-  assert.equal(folderCall[2].params.path, 'D:\\Codes\\draft\\.dsh\\session-files\\session-abc')
+  assert.equal(folderCall[2].params.path, 'D:\\Codes\\draft\\session-abc')
 
   click(byAria(tree, '刷新会话文件'))
   await harness.settle()
@@ -412,7 +408,7 @@ test('the tab shows the empty state with the session folder, and errors can be r
   harness.mount({ type: harness.registration('sidebar.right.pane.tab').component, props, children: [] })
   let tree = await harness.settle()
   assert.match(textOf(tree), /还没有最终交付物/)
-  assert.match(textOf(tree), /\.dsh\/session-files\/session-abc/)
+  assert.match(textOf(tree), /session-abc/)
   assert.equal(allNodes(tree).filter((node) => node.type === 'button' && /^打开 /.test(node.props['aria-label'] || '')).length, 0)
   harness.unmount()
 
@@ -452,14 +448,14 @@ test('a refresh failure keeps the previously loaded deliverables visible', async
   harness.unmount()
 })
 
-test('partial archive failures surface as an inline warning while valid items stay visible', async () => {
-  const api = { load: async () => sampleData([reportItem], ['session-files: could not archive missing.txt']) }
+test('read warnings surface inline while valid items stay visible', async () => {
+  const api = { load: async () => sampleData([reportItem], ['session-files: could not read missing.txt']) }
   const harness = createHarness(api)
   const props = harness.componentProps('sidebar.right.pane.tab', { sessionId: 'session-abc', t: harness.t })
   harness.mount({ type: harness.registration('sidebar.right.pane.tab').component, props, children: [] })
   const tree = await harness.settle()
   assert.ok(fileRow(tree, '报告.docx'))
-  assert.match(textOf(tree), /有 1 项文件未能读取或归档/)
+  assert.match(textOf(tree), /有 1 项文件未能读取/)
   const reportButton = fileRow(tree, '报告.docx')
   assert.match(reportButton.props['aria-label'], /最终报告/)
   assert.match(reportButton.props['aria-label'], /2\.0 KB/)

@@ -18,53 +18,51 @@ window.__ModuleLoader__.load({
 
     const zh = {
       title: '会话文件',
-      guide: '每个对话产生的文件都归档在专属会话文件夹；侧边栏只列出最终交付物。',
+      guide: '每个对话有自己的工作文件夹，产生的文件都保存在这里；侧边栏只列出最终交付物。',
       trigger: '会话文件',
       refresh: '刷新会话文件',
       loading: '正在读取会话文件…',
       heading: '最终交付物',
-      subtitle: '只列出本对话通过 present 声明的最终交付物；其他产出和过程文件保存在会话文件夹，不在这里列出。',
+      subtitle: '只列出本对话通过 present 声明的最终交付物；其他产出和中间文件仍在会话文件夹里，不在这里列出。',
       folderLabel: '会话文件夹',
       openFolder: '浏览文件夹',
-      folderHint: '本对话产生的全部文件都会归档到这里；下方只列出最终交付物。',
-      folderHintCount: '已归档本对话产生的 {count} 个文件；下方只列出最终交付物。',
+      folderHint: '这是本对话专属的工作目录，产生的文件会直接保存在这里。',
       emptyTitle: '还没有最终交付物',
-      emptyDesc: '把文件声明为最终交付物后会列在这里；会话产生的其他文件仍会保存在上面的会话文件夹。',
-      note: '点击文件可在右侧面板中打开；归档副本位于会话文件夹的 files 目录。',
+      emptyDesc: '把文件声明为最终交付物后会列在这里；会话产生的其他文件仍保存在上面的工作文件夹。',
+      note: '点击文件可在右侧面板中打开；它们就在本对话的工作文件夹里。',
       count: '{count} 个',
       countAria: '最终交付物 {count} 个',
       openFile: '打开 {name}',
-      openFileHint: '打开归档副本',
+      openFileHint: '打开文件',
       error: '无法读取会话文件。',
       errorSession: '当前对话的工作目录尚不可用，暂时无法管理会话文件。',
       errorRefresh: '刷新失败；显示的是上次读取的结果。',
-      warningPartial: '有 {count} 项文件未能读取或归档；列表可能不完整。',
+      warningPartial: '有 {count} 项文件未能读取；列表可能不完整。',
       retry: '重试',
     }
 
     const en = {
       title: 'Session files',
-      guide: "Every file a conversation produces is archived in its own folder; the right sidebar lists only final deliverables.",
+      guide: "Each conversation has its own working folder where all its files are saved; the right sidebar lists only final deliverables.",
       trigger: 'Session files',
       refresh: 'Refresh session files',
       loading: 'Reading session files…',
       heading: 'Final deliverables',
-      subtitle: 'Only final deliverables declared with present are listed here; other outputs and work files stay in the session folder.',
+      subtitle: 'Only final deliverables declared with present are listed here; other outputs and work files remain in the session folder.',
       folderLabel: 'Session folder',
       openFolder: 'Browse folder',
-      folderHint: 'Every file this conversation produces is archived here; only final deliverables are listed below.',
-      folderHintCount: 'Archived {count} file(s) produced by this conversation; only final deliverables are listed below.',
+      folderHint: 'This is the conversation’s own working folder; files it produces are saved directly here.',
       emptyTitle: 'No final deliverables yet',
-      emptyDesc: 'Once a file is declared as a final deliverable it is listed here; other files the conversation produces still stay in the session folder above.',
-      note: 'Click a file to open its archived copy in the right panel. Copies live under the files directory of the session folder.',
+      emptyDesc: 'Once a file is declared as a final deliverable it is listed here; other files the conversation produces still stay in its working folder above.',
+      note: 'Click a file to open it in the right panel; it lives directly in this conversation’s working folder.',
       count: '{count}',
       countAria: 'Final deliverables: {count}',
       openFile: 'Open {name}',
-      openFileHint: 'Open archived copy',
+      openFileHint: 'Open file',
       error: 'Session files could not be loaded.',
       errorSession: 'This conversation has no available workspace directory yet, so its files cannot be managed.',
       errorRefresh: 'Refresh failed; showing the last loaded results.',
-      warningPartial: '{count} file(s) could not be read or archived; the list may be incomplete.',
+      warningPartial: '{count} file(s) could not be read; the list may be incomplete.',
       retry: 'Retry',
     }
 
@@ -312,7 +310,7 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button',
           className: 'dshsf-row',
-          title: item.archivePath,
+          title: item.originalPath,
           'aria-label': rowLabel,
           onClick: () => { props.onOpen(item) },
         },
@@ -348,7 +346,6 @@ window.__ModuleLoader__.load({
       const items = data.items
       const folder = data.folder
       const warnings = Array.isArray(data.warnings) ? data.warnings : []
-      const archiveCount = Number.isFinite(data.archiveCount) ? data.archiveCount : null
       return h('div', { className: 'dshsf-pane', 'data-session-files-pane': '' },
         h('header', { className: 'dshsf-head' },
           h('div', { className: 'dshsf-head-copy' },
@@ -374,8 +371,7 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'dshsf-small-button', title: folder.absolutePath,
               onClick: () => { props.openFolder(folder.absolutePath) },
             }, t('openFolder'))),
-          h('p', { className: 'dshsf-folder-hint' },
-            archiveCount !== null && archiveCount > 0 ? t('folderHintCount', { count: archiveCount }) : t('folderHint'))),
+          h('p', { className: 'dshsf-folder-hint' }, t('folderHint'))),
         h('section', { className: 'dshsf-section', 'aria-labelledby': deliverablesId },
           h('div', { className: 'dshsf-section-head' },
             h('h3', { id: deliverablesId, className: 'dshsf-section-title' }, t('heading')),
@@ -391,7 +387,7 @@ window.__ModuleLoader__.load({
               key: item.key,
               t: t,
               item: item,
-              onOpen: (entry) => { props.openFile(sessionFileAddress(sessionId, entry.archiveRelative)) },
+              onOpen: (entry) => { props.openFile(sessionFileAddress(sessionId, entry.originalPath)) },
             }))),
           h('p', { className: 'dshsf-note' }, t('note'))))
     }
@@ -404,7 +400,7 @@ window.__ModuleLoader__.load({
         ctx.effect(() => insertStyles(), 'session-files: styles')
 
         const openFile = (address) => {
-          try { ctx.sidebarRight.openResource(address) } catch (error) { console.error('session-files: could not open archived file', error) }
+          try { ctx.sidebarRight.openResource(address) } catch (error) { console.error('session-files: could not open the session file', error) }
         }
         const openFolder = (absolutePath) => {
           try { ctx.sidebarRight.openTab('files', { params: { path: absolutePath } }) } catch (error) { console.error('session-files: could not open the session folder', error) }
